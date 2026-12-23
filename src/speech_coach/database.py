@@ -11,7 +11,7 @@ class DailyReport(BaseModel):
 
 DB_PATH = Path(__file__).resolve().parents[2] / "data" / "speech_coach.db"
 
-
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -65,13 +65,3 @@ def get_previous_goal() -> dict | None:
 if __name__ == "__main__":
     init_db()
     print("Database initialized successfully.")
-    # USE THIS FOR TESTING PURPOSE
-#     with closing(get_connection()) as conn:
-#       cursor = conn.cursor()
-#       cursor.execute("""
-#         SELECT * 
-#         FROM daily_reports
-# """)
-
-#       for row in cursor.fetchall():
-#         print(dict(row))

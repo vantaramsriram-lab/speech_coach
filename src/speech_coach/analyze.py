@@ -143,7 +143,7 @@ def asking_llm(transcripts, previous_goal):
             "response_schema": DailyReport
         }
       )
-      # print(f"Successful model: {model}")
+      print(f"Successful model: {model}")
       return response.parsed
       # return sample
     except errors.APIError as e:
