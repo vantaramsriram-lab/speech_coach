@@ -69,17 +69,36 @@ uv run speech-coach
 
 The application automatically initializes its local SQLite database and reuses it for subsequent runs.
 
-## Daily Automation
+## Daily Automation (Windows)
 
-Use Windows Task Scheduler to automatically generate your daily report.
+Use Windows Task Scheduler to automatically analyze your dictations and receive a report every night at 11:00 PM.
 
-1. Open **Task Scheduler**.
-2. Select **Create Basic Task**.
-3. Name the task `Speech Coach`.
-4. Set the trigger to **Daily** at your preferred time.
-5. Select **Start a program**.
+### 1. Find the required paths
 
-Configure the action as follows:
+Open PowerShell inside the project folder and run:
+
+```powershell
+(Get-Command uv).Source
+```
+
+Copy the absolute path to `uv.exe`.
+
+```powershell
+(Get-Location).Path
+```
+
+Copy the absolute path to your project folder.
+
+### 2. Create a scheduled task
+
+1. Search for **Task Scheduler** in the Windows Start menu.
+2. Click **Create Basic Task**.
+3. Enter `Speech Coach` as the task name.
+4. Select **Daily** as the trigger.
+5. Set the start time to **11:00 PM**.
+6. Select **Start a program** as the action.
+
+### 3. Configure the action
 
 | Field | Value |
 |---|---|
@@ -87,21 +106,26 @@ Configure the action as follows:
 | Add arguments | `run speech-coach` |
 | Start in | Absolute path to the project folder |
 
-To find the path to `uv.exe`, run:
+Click **Next**, then **Finish**.
 
-```powershell
-(Get-Command uv).Source
-```
+### 4. Configure task settings
 
-To find the project folder path, run:
+Right-click the created task and select **Properties**.
 
-```powershell
-(Get-Location).Path
-```
+- **General:** Select **Run only when user is logged on**.
+- **Conditions:** Uncheck **Start the task only if the computer is on AC power** if you want it to run on battery.
+- **Conditions:** Enable **Wake the computer to run this task** if required.
+- **Settings:** Select **Do not start a new instance** if the task is already running.
 
-Finish the setup and manually run the scheduled task once to verify it works.
+Click **OK** to save the settings.
 
-The computer must be available at the scheduled time.
+### 5. Verify the scheduled task
+
+Right-click the `Speech Coach` task and select **Run**.
+
+Check your Telegram and email for the report.
+
+> **Note:** Your computer must be running or capable of waking from sleep at the scheduled time. Task Scheduler cannot wake a completely shut-down computer.
 
 ## Privacy and Limitations
 
