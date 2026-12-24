@@ -1,11 +1,10 @@
 from google import genai
 from google.genai import errors
 from dotenv import load_dotenv
-import json
 from datetime import date
 from speech_coach.database import DailyReport
 load_dotenv()
-client = genai.Client()
+MAX_TRANSCRIPT_CHARS = 20_000
 models = [
      "gemini-3.1-flash-lite",
      "gemini-3.5-flash-lite",
@@ -15,12 +14,18 @@ models = [
      "gemini-helium",
      "gemini-4-hydrogen",
 ]
-# USE THIS FOR TESTING PURPOSE
-# sample = DailyReport(
-#     report="NOTHING GREAT TODAY",
-#     tomorrow_goal="IMPROVE ALOT"
-# )
 def build_user_prompt(transcripts, previous_goal=None):
+     transcript_text = "\n".join(
+         f"{item['timestamp']} ({item['app']}): {item['asrText']}"
+         for item in transcripts
+     )
+     truncated = len(transcript_text) > MAX_TRANSCRIPT_CHARS
+     transcript_text = transcript_text[-MAX_TRANSCRIPT_CHARS:]
+     coverage = (
+         "Only the latest portion of today's dictations is included due to the input limit. "
+         "Base the report only on the supplied text and mention this limitation."
+         if truncated else "All available dictations are included."
+     )
      return f"""
         ## Today's Date
         {date.today().isoformat()}
@@ -29,7 +34,8 @@ def build_user_prompt(transcripts, previous_goal=None):
         {previous_goal or "No previous goal available."}
 
         ## Today's Speech Transcripts
-        {json.dumps(transcripts, ensure_ascii=False, indent=2)}
+        {coverage}
+        {transcript_text}
 
         Analyze today's transcripts according to the system instructions.
         Evaluate whether yesterday's goal was achieved using actual evidence.
@@ -131,25 +137,28 @@ Store tomorrow's goal separately in the "tomorrow_goal" field.
 The goal in both fields must be identical.
 """
 def asking_llm(transcripts, previous_goal):
-  prompt = build_user_prompt(transcripts, previous_goal),
+  prompt = build_user_prompt(transcripts, previous_goal)
+  client = genai.Client()
   for model in models:
     try:
       response = client.models.generate_content(
         model=model,
-        contents = prompt,
+        contents=prompt,
         config={
             "system_instruction": SYSTEM_INSTRUCTION,
             "temperature": 0.3,
             "response_schema": DailyReport
         }
       )
-      print(f"Successful model: {model}")
-      return response.parsed
-      # return sample
+      result = response.parsed
+      if isinstance(result, DailyReport) and result.report.strip() and result.tomorrow_goal.strip():
+        print(f"Successful model: {model}")
+        return result
+      print(f"{model} returned an invalid report. Switching model...")
     except errors.APIError as e:
-       if e.code in (429, 500, 502, 503, 504):
-                print(f"{model} failed. Switching model...")
-                continue
-       raise
-  raise RuntimeError("All models failed") 
-
+      print(f"{model} failed (HTTP {e.code}). Switching model...")
+      if e.code == 401:  # Invalid credentials won't be fixed by switching models.
+        break
+    except Exception as e:
+      print(f"{model} failed ({type(e).__name__}). Switching model...")
+  return None
